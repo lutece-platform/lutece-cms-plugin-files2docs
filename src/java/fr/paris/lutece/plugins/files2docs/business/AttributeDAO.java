@@ -36,6 +36,7 @@ package fr.paris.lutece.plugins.files2docs.business;
 import fr.paris.lutece.portal.service.plugin.Plugin;
 import fr.paris.lutece.util.sql.DAOUtil;
 
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,40 +48,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class AttributeDAO implements IAttributeDAO
 {
     // Constants
-    private static final String SQL_QUERY_NEW_PK = " SELECT max( id_attribute ) FROM files2docs_mapping_attribute";
-    private static final String SQL_QUERY_INSERT_ATTRIBUTE = "INSERT INTO files2docs_mapping_attribute ( id_attribute, id_mapping, id_document_attribute, format ) VALUES ( ?, ?, ?, ? )";
+    private static final String SQL_QUERY_INSERT_ATTRIBUTE = "INSERT INTO files2docs_mapping_attribute ( id_mapping, id_document_attribute, format ) VALUES ( ?, ?, ? )";
     private static final String SQL_QUERY_SELECT_MAPPING = "SELECT id_attribute, id_mapping, id_document_attribute, format FROM files2docs_mapping_attribute WHERE id_mapping=?";
     private static final String SQL_QUERY_SELECT_ATTRIBUTE = "SELECT id_attribute, id_mapping, id_document_attribute, format FROM files2docs_mapping_attribute WHERE id_attribute=?";
     private static final String SQL_QUERY_UPDATE_ATTRIBUTE = "UPDATE files2docs_mapping_attribute SET format=? WHERE id_attribute=?";
     private static final String SQL_QUERY_REMOVE_MAPPING = "DELETE FROM files2docs_mapping_attribute WHERE id_mapping=?";
     private static final String SQL_QUERY_SELECT_DOCUMENT_ATTRIBUTE = "SELECT id_attribute, id_mapping, id_document_attribute, format FROM files2docs_mapping_attribute WHERE id_document_attribute=?";
-
-    /**
-     * Generates a new primary key
-     *
-     * @param plugin
-     *            The plugin
-     * @return The new primary key
-     */
-    private int newPrimaryKey( Plugin plugin )
-    {
-        int nKey;
-
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_NEW_PK, plugin ) )
-        {
-            daoUtil.executeQuery( );
-
-            if ( !daoUtil.next( ) )
-            {
-                // If the table is empty
-                nKey = 1;
-            }
-
-            nKey = daoUtil.getInt( 1 ) + 1;
-        }
-
-        return nKey;
-    }
 
     /**
      * Inserts a new record in the table
@@ -92,14 +65,17 @@ public class AttributeDAO implements IAttributeDAO
      */
     public void insert( Attribute attribute, Plugin plugin )
     {
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT_ATTRIBUTE, plugin ) )
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT_ATTRIBUTE, Statement.RETURN_GENERATED_KEYS, plugin ) )
         {
-
-            daoUtil.setInt( 1, newPrimaryKey( plugin ) );
-            daoUtil.setInt( 2, attribute.getMappingId( ) );
-            daoUtil.setInt( 3, attribute.getDocumentAttributeId( ) );
-            daoUtil.setString( 4, attribute.getFormat( ) );
+            daoUtil.setInt( 1, attribute.getMappingId( ) );
+            daoUtil.setInt( 2, attribute.getDocumentAttributeId( ) );
+            daoUtil.setString( 3, attribute.getFormat( ) );
             daoUtil.executeUpdate( );
+
+            if ( daoUtil.nextGeneratedKey( ) )
+            {
+                attribute.setId( daoUtil.getGeneratedKeyInt( 1 ) );
+            }
         }
     }
 

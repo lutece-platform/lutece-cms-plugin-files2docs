@@ -33,7 +33,17 @@
  */
 package fr.paris.lutece.plugins.files2docs.business;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +65,9 @@ public class MappingBusinessTest extends LuteceTestCase
     private static final int ID_DOCUMENT_ATTRIBUTE1 = 9101;
     private static final String FORMAT1 = "dd/MM/yyyy";
     private static final String FORMAT2 = "yyyy-MM-dd";
+    private static final String CODE_PREFIX_CONCURRENT = "f2dcc";
+    private static final int ID_DOCUMENT_ATTRIBUTE_CONCURRENT = 9201;
+    private static final int THREADS = 8;
 
     /**
      * Creates, reads, updates and removes a mapping.
@@ -123,5 +136,107 @@ public class MappingBusinessTest extends LuteceTestCase
         AttributeHome.removeByMapping( mapping.getId( ), plugin );
         assertTrue( AttributeHome.findByMapping( mapping.getId( ), plugin ).isEmpty( ) );
         MappingHome.remove( mapping.getId( ), plugin );
+    }
+
+    /**
+     * Two successive creations get two different increasing identifiers given by the database, and each object reads back
+     * by its identifier.
+     */
+    @Test
+    public void testGeneratedIdentifiers( )
+    {
+        Plugin plugin = PluginService.getPlugin( PLUGIN_NAME );
+        Mapping mapping1 = createMapping( CODE + "1", plugin );
+        Mapping mapping2 = createMapping( CODE + "2", plugin );
+        assertTrue( mapping2.getId( ) > mapping1.getId( ) );
+        assertEquals( CODE + "1", MappingHome.findByPrimaryKey( mapping1.getId( ), plugin ).getDocumentTypeCode( ) );
+        assertEquals( CODE + "2", MappingHome.findByPrimaryKey( mapping2.getId( ), plugin ).getDocumentTypeCode( ) );
+
+        Attribute attribute1 = createAttribute( mapping1.getId( ), plugin );
+        Attribute attribute2 = createAttribute( mapping1.getId( ), plugin );
+        assertTrue( attribute2.getId( ) > attribute1.getId( ) );
+        assertEquals( mapping1.getId( ), AttributeHome.findByPrimaryKey( attribute1.getId( ), plugin ).getMappingId( ) );
+        assertEquals( mapping1.getId( ), AttributeHome.findByPrimaryKey( attribute2.getId( ), plugin ).getMappingId( ) );
+
+        AttributeHome.removeByMapping( mapping1.getId( ), plugin );
+        MappingHome.remove( mapping1.getId( ), plugin );
+        MappingHome.remove( mapping2.getId( ), plugin );
+    }
+
+    /**
+     * Mappings and attributes created at the same time by several threads all get distinct identifiers, without error.
+     *
+     * @throws Exception
+     *             if a thread fails
+     */
+    @Test
+    public void testConcurrentCreations( ) throws Exception
+    {
+        Plugin plugin = PluginService.getPlugin( PLUGIN_NAME );
+        Mapping parent = createMapping( CODE_PREFIX_CONCURRENT, plugin );
+        ExecutorService executor = Executors.newFixedThreadPool( THREADS );
+        CountDownLatch start = new CountDownLatch( 1 );
+        List<Future<int[]>> futures = new ArrayList<>( );
+
+        try
+        {
+            for ( int i = 0; i < THREADS; i++ )
+            {
+                String strCode = CODE_PREFIX_CONCURRENT + i;
+                Callable<int[]> task = ( ) -> {
+                    start.await( );
+                    Mapping mapping = createMapping( strCode, plugin );
+                    Attribute attribute = createAttribute( parent.getId( ), plugin );
+                    return new int [ ] {
+                            mapping.getId( ), attribute.getId( )
+                    };
+                };
+                futures.add( executor.submit( task ) );
+            }
+            start.countDown( );
+
+            Set<Integer> setMappingIds = new HashSet<>( );
+            Set<Integer> setAttributeIds = new HashSet<>( );
+            for ( Future<int[]> future : futures )
+            {
+                int [ ] ids = future.get( 60, TimeUnit.SECONDS );
+                assertTrue( setMappingIds.add( ids [0] ) );
+                assertTrue( setAttributeIds.add( ids [1] ) );
+                assertNotNull( MappingHome.findByPrimaryKey( ids [0], plugin ) );
+                assertNotNull( AttributeHome.findByPrimaryKey( ids [1], plugin ) );
+            }
+            assertEquals( THREADS, AttributeHome.findByMapping( parent.getId( ), plugin ).size( ) );
+
+            for ( int nMappingId : setMappingIds )
+            {
+                MappingHome.remove( nMappingId, plugin );
+            }
+        }
+        finally
+        {
+            executor.shutdownNow( );
+            AttributeHome.removeByMapping( parent.getId( ), plugin );
+            MappingHome.remove( parent.getId( ), plugin );
+        }
+    }
+
+    private static Mapping createMapping( String strCode, Plugin plugin )
+    {
+        Mapping mapping = new Mapping( );
+        mapping.setDocumentTypeCode( strCode );
+        mapping.setDescription( DESCRIPTION1 );
+        MappingHome.create( mapping, plugin );
+
+        return mapping;
+    }
+
+    private static Attribute createAttribute( int nMappingId, Plugin plugin )
+    {
+        Attribute attribute = new Attribute( );
+        attribute.setMappingId( nMappingId );
+        attribute.setDocumentAttributeId( ID_DOCUMENT_ATTRIBUTE_CONCURRENT );
+        AttributeHome.create( attribute, plugin );
+
+        return attribute;
     }
 }

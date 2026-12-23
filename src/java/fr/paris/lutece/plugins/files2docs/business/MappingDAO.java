@@ -36,6 +36,7 @@ package fr.paris.lutece.plugins.files2docs.business;
 import fr.paris.lutece.portal.service.plugin.Plugin;
 import fr.paris.lutece.util.sql.DAOUtil;
 
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,40 +48,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class MappingDAO implements IMappingDAO
 {
     // Constants
-    private static final String SQL_QUERY_NEW_PK = " SELECT max( id_mapping ) FROM files2docs_mapping";
     private static final String SQL_QUERY_SELECT_ALL = "SELECT id_mapping, code_document_type, description, title, summary FROM files2docs_mapping";
-    private static final String SQL_QUERY_INSERT_MAPPING = "INSERT INTO files2docs_mapping ( id_mapping, code_document_type, description ) VALUES ( ?, ?, ? )";
+    private static final String SQL_QUERY_INSERT_MAPPING = "INSERT INTO files2docs_mapping ( code_document_type, description ) VALUES ( ?, ? )";
     private static final String SQL_QUERY_SELECT_MAPPING = "SELECT id_mapping, code_document_type, description, title, summary FROM files2docs_mapping WHERE id_mapping=?";
     private static final String SQL_QUERY_UPDATE_MAPPING = "UPDATE files2docs_mapping SET description=?, title=?, summary=? WHERE id_mapping=?";
     private static final String SQL_QUERY_REMOVE_MAPPING = "DELETE FROM files2docs_mapping WHERE id_mapping=?";
     private static final String SQL_QUERY_SELECT_DOCUMENT_TYPE_CODE = "SELECT id_mapping, code_document_type, description, title, summary FROM files2docs_mapping WHERE code_document_type=?";
-
-    /**
-     * Generates a new primary key
-     *
-     * @param plugin
-     *            The plugin
-     * @return The new primary key
-     */
-    private int newPrimaryKey( Plugin plugin )
-    {
-        int nKey;
-
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_NEW_PK, plugin ) )
-        {
-            daoUtil.executeQuery( );
-
-            if ( !daoUtil.next( ) )
-            {
-                // If the table is empty
-                nKey = 1;
-            }
-
-            nKey = daoUtil.getInt( 1 ) + 1;
-        }
-
-        return nKey;
-    }
 
     /**
      * Loads the data of all the mapping
@@ -121,14 +94,16 @@ public class MappingDAO implements IMappingDAO
      */
     public void insert( Mapping mapping, Plugin plugin )
     {
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT_MAPPING, plugin ) )
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_INSERT_MAPPING, Statement.RETURN_GENERATED_KEYS, plugin ) )
         {
-
-            mapping.setId( newPrimaryKey( plugin ) );
-            daoUtil.setInt( 1, mapping.getId( ) );
-            daoUtil.setString( 2, mapping.getDocumentTypeCode( ) );
-            daoUtil.setString( 3, mapping.getDescription( ) );
+            daoUtil.setString( 1, mapping.getDocumentTypeCode( ) );
+            daoUtil.setString( 2, mapping.getDescription( ) );
             daoUtil.executeUpdate( );
+
+            if ( daoUtil.nextGeneratedKey( ) )
+            {
+                mapping.setId( daoUtil.getGeneratedKeyInt( 1 ) );
+            }
         }
     }
 
