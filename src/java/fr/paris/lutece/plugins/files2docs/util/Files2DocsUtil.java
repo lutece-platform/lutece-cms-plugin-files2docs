@@ -33,7 +33,8 @@
  */
 package fr.paris.lutece.plugins.files2docs.util;
 
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
 
@@ -45,6 +46,7 @@ import java.util.Collection;
  */
 public final class Files2DocsUtil
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     // Constants
     public static final int CONSTANT_ID_NULL = -1;
 
@@ -104,7 +106,7 @@ public final class Files2DocsUtil
         }
         catch( NumberFormatException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.debug( "A number of the request is not valid, 0 is used" );
         }
 
         return nValue;

@@ -91,7 +91,8 @@ import fr.paris.lutece.portal.service.search.IndexationService;
 import fr.paris.lutece.portal.service.template.AppTemplateService;
 import fr.paris.lutece.portal.service.template.HtmlMarkup;
 import fr.paris.lutece.portal.service.upload.MultipartItem;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPathService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.portal.util.mvc.admin.MVCAdminJspBean;
@@ -117,6 +118,7 @@ import fr.paris.lutece.util.url.UrlItem;
 @Controller( controllerJsp = "SelectFiles.jsp", controllerPath = "jsp/admin/plugins/files2docs/", right = Files2DocsJspBean.FILES2DOCS_MANAGEMENT, securityTokenEnabled = true )
 public class Files2DocsJspBean extends MVCAdminJspBean
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     public static final String FILES2DOCS_MANAGEMENT = "FILES2DOCS_MANAGEMENT";
     private static final long serialVersionUID = 1L;
 
@@ -915,7 +917,7 @@ public class Files2DocsJspBean extends MVCAdminJspBean
         }
         catch( IOException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "The type of a file to import cannot be read", e );
         }
 
         return null;
@@ -952,7 +954,7 @@ public class Files2DocsJspBean extends MVCAdminJspBean
                 }
                 catch( ParseException e )
                 {
-                    AppLogService.debug( MESSAGE_ERROR_DATE_FORMAT );
+                    LOGGER.debug( MESSAGE_ERROR_DATE_FORMAT );
                 }
             }
         }
@@ -1473,7 +1475,7 @@ public class Files2DocsJspBean extends MVCAdminJspBean
         }
         catch( IOException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "A file to import cannot be stored", e );
 
             return RETURN_IO_ERROR;
         }
@@ -1496,7 +1498,7 @@ public class Files2DocsJspBean extends MVCAdminJspBean
         }
         catch( IOException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "A file to import cannot be read", e );
 
             return null;
         }
